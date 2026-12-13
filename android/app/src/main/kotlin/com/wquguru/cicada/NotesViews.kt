@@ -5,6 +5,7 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import cicada.Languages
+import cicada.InterviewHelper
 import cicada.MeetingNotes
 import cicada.NotesEngine
 import cicada.Strings.L

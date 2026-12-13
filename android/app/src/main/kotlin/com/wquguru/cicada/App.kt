@@ -11,6 +11,7 @@ import android.provider.Settings
 import cicada.AIKey
 import cicada.AppSettings
 import cicada.Correction
+import cicada.InterviewHelper
 import cicada.LiveFixes
 import cicada.Vocabulary
 import cicada.AudioSource
