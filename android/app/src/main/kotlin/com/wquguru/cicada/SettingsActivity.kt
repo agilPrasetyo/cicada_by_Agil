@@ -70,12 +70,12 @@ class SettingsActivity : Activity() {
             },
             ui.listRow("Posisi yang Dilamar", null, trailing = value(s.interviewRole.ifBlank { "Software Engineer" })) {
                 editTextDialog("Posisi yang Dilamar", s.interviewRole, singleLine = true) { v ->
-                    s.interviewRole = v.trim().ifEmpty { "Software Engineer" }; app.saveSettings(); shown = null; render()
+                    s.interviewRole = v.trim().ifEmpty { "Software Engineer" }; app.saveSettings(); shown = null; build()
                 }
             },
             ui.listRow("CV / Ringkasan Pengalaman", if (cvPreview.isEmpty()) "Belum diisi" else "${cvPreview.length} karakter") {
                 editTextDialog("CV / Ringkasan Pengalaman", cicada.InterviewProfile.load(), singleLine = false) { v ->
-                    cicada.InterviewProfile.save(v); shown = null; render()
+                    cicada.InterviewProfile.save(v); shown = null; build()
                 }
             })))
 
@@ -166,7 +166,7 @@ class SettingsActivity : Activity() {
     private fun editTextDialog(title: String, initial: String, singleLine: Boolean, onSave: (String) -> Unit) {
         val input = android.widget.EditText(this).apply {
             setText(initial)
-            if (singleLine) isSingleLine = true
+            if (singleLine) setSingleLine(true)
             else {
                 minLines = 6
                 maxLines = 12
