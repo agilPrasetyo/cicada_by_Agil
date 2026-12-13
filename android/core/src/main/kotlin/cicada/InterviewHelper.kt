@@ -106,7 +106,7 @@ class InterviewHelper(
             val instruction = buildInstruction(role, cv, lengthMode)
             val content = "Recent conversation:\n$recent\n\nLatest interviewer statement to respond to:\n\"$latestText\""
 
-            val reply = ling.chat(content, instruction, Priority.TRANSLATE, json = true, maxTokens = 900, timeout = 30.0)
+            val reply = ling.chat(content, instruction, Priority.Translate, json = true, maxTokens = 900, timeout = 30.0)
             if (generation.get() != gen) return
 
             val (en, id) = parseReply(reply)
