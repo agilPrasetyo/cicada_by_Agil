@@ -79,7 +79,7 @@ public sealed class InterviewHelper
     public void OnLineFinished(string sessionId, TranscriptLine line)
     {
         if (!settings.InterviewHelper || !ling.HasKey) return;
-        if (line.Speaker != "them") return;
+        if (line.Speaker != "them" || line.Via == "room") return;
         var text = line.Shown.Trim();
         if (text.Length < 4) return;
 
@@ -98,14 +98,14 @@ public sealed class InterviewHelper
             Error = null;
         }
         Changed?.Invoke();
-        _ = GenerateAsync(sessionId, text, cts);
+        _ = GenerateAsync(sessionId, text, "auto", cts);
     }
 
-    public void SuggestLatest(string? sessionId)
+    public void SuggestLatest(string? sessionId, string lengthMode = "auto")
     {
         if (!ling.HasKey || sessionId is null) return;
         var lines = store.Get(sessionId)?.Lines;
-        var latest = lines?.LastOrDefault(l => l.Speaker == "them");
+        var latest = lines?.LastOrDefault(l => l.Speaker == "them" && l.Via != "room");
         if (latest is null) return;
         var text = latest.Shown.Trim();
         if (text.Length == 0) return;
@@ -124,20 +124,24 @@ public sealed class InterviewHelper
             Error = null;
         }
         Changed?.Invoke();
-        _ = GenerateAsync(sessionId, text, cts);
+        _ = GenerateAsync(sessionId, text, lengthMode, cts);
     }
 
-    async Task GenerateAsync(string sessionId, string latestText, CancellationTokenSource cts)
+    async Task GenerateAsync(string sessionId, string latestText, string lengthMode, CancellationTokenSource cts)
     {
         try
         {
             var lines = store.Get(sessionId)?.Lines ?? [];
-            var recent = lines.TakeLast(5).Select(l => $"{(l.Speaker == "me" ? "Candidate" : "Interviewer")}: {l.Shown}");
+            var recent = lines.TakeLast(8).Select(l =>
+            {
+                var who = (l.Speaker == "me" || l.Via == "room") ? "Candidate" : "Interviewer";
+                return $"{who}: {l.Shown}";
+            });
             var context = string.Join("\n", recent);
             var cv = InterviewProfile.Load().Trim();
             var role = string.IsNullOrWhiteSpace(settings.InterviewRole) ? "Software Engineer" : settings.InterviewRole.Trim();
 
-            var instruction = BuildInstruction(role, cv);
+            var instruction = BuildInstruction(role, cv, lengthMode);
             var content = $"Recent conversation:\n{context}\n\nLatest interviewer statement to respond to:\n\"{latestText}\"";
 
             var reply = await ling.Chat(content, instruction, Priority.Translate, json: true, maxTokens: 900, timeout: 30, cancel: cts.Token);
@@ -170,24 +174,37 @@ public sealed class InterviewHelper
         }
     }
 
-    public static string BuildInstruction(string role, string cv)
+    public static string BuildInstruction(string role, string cv, string lengthMode = "auto")
     {
         var cvBlock = string.IsNullOrWhiteSpace(cv)
             ? "No CV provided yet. Give a strong, realistic answer tailored for the target role."
             : $"Candidate CV / Background (use ONLY facts from this CV when mentioning experience or projects):\n{cv}";
 
+        var lengthRule = lengthMode switch
+        {
+            "short" => "LENGTH OVERRIDE (SHORT): Reply concisely in 1-2 natural spoken sentences (5-12 seconds to say). Get straight to the point.",
+            "detail" => "LENGTH OVERRIDE (DETAILED): Give a thorough, well-structured answer (30-45 seconds to say) using STAR for behavioral/project questions or clear technical points.",
+            _ => """
+                ADAPTIVE LENGTH (match how real conversations work):
+                - Greeting, small talk, confirmation, or simple yes/no/factual question -> SHORT: 1-2 natural sentences (5-12 seconds).
+                - Specific technical or follow-up question -> MEDIUM: 2-3 crisp sentences with 1 concrete example (~15-25 seconds).
+                - Open-ended, behavioral, or project deep-dive question -> DETAILED: structured STAR or clear technical points (~30-45 seconds).
+                """,
+        };
+
         return $$"""
-            You are a real-time interview copilot helping a {{role}} candidate whose English is intermediate.
+            You are a real-time conversational interview copilot helping a {{role}} candidate whose English is intermediate.
             {{cvBlock}}
 
-            Given the interviewer's latest statement, write a detailed, well-structured spoken answer in natural English:
-            - Use STAR (Situation, Task, Action, Result) for behavioral/experience questions, or clear structured technical points for technical questions.
-            - Keep the English natural, clear, and easy to read aloud in 30-45 seconds (short clear sentences or crisp bullet points).
+            {{lengthRule}}
+
+            Conversation rules:
+            - Continue naturally from the recent conversation history; do NOT repeat points the Candidate already just explained unless asked to elaborate.
+            - Keep the English natural, clear, and easy to read aloud.
             - Do NOT invent fake companies or projects not in the CV.
-            - If the interviewer only made a brief greeting or filler remark, provide a polite, natural short response.
 
             Reply strictly as valid JSON with exactly two string fields:
-            {"english": "<structured English answer>", "indonesian": "<accurate Indonesian translation/meaning of the English answer>"}
+            {"english": "<natural spoken English answer>", "indonesian": "<accurate Indonesian translation/meaning of the English answer>"}
             """;
     }
 

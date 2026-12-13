@@ -494,7 +494,11 @@ sealed class NotesWindow : Window
             Render();
         }, 12));
         if (app.Listen.SessionId is { } sid)
-            actions.Children.Add(Gap(Ui.LinkText("Regenerate", () => iv.SuggestLatest(sid), 12), 10));
+        {
+            actions.Children.Add(Gap(Ui.LinkText("Singkat", () => iv.SuggestLatest(sid, "short"), 12), 10));
+            actions.Children.Add(Gap(Ui.LinkText("Detail", () => iv.SuggestLatest(sid, "detail"), 12), 10));
+            actions.Children.Add(Gap(Ui.LinkText("Regenerate", () => iv.SuggestLatest(sid, "auto"), 12), 10));
+        }
         if (!string.IsNullOrEmpty(iv.AnswerEn))
             actions.Children.Add(Gap(Ui.LinkText("Copy", () => { try { Clipboard.SetText(iv.AnswerEn); } catch { } }, 12), 10));
         actions.Children.Add(Gap(Ui.LinkText("CV Settings", () => { app.ShowSettings(); app.SettingsPage("interview"); }, 12), 10));
