@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import cicada.AIKey
+import cicada.InterviewProfile
 import cicada.Languages
 import cicada.Log
 import cicada.Strings
@@ -63,7 +64,7 @@ class SettingsActivity : Activity() {
             })))
 
         page.addView(ui.sectionLabel("Interview Helper"))
-        val cvPreview = cicada.InterviewProfile.load().trim()
+        val cvPreview = InterviewProfile.load().trim()
         page.addView(ui.group(listOf(
             ui.switchRow("Aktifkan Interview Helper", "Otomatis sarankan jawaban bahasa Inggris + arti Bahasa Indonesia", s.interviewHelper) {
                 s.interviewHelper = it; app.saveSettings()
@@ -74,8 +75,8 @@ class SettingsActivity : Activity() {
                 }
             },
             ui.listRow("CV / Ringkasan Pengalaman", if (cvPreview.isEmpty()) "Belum diisi" else "${cvPreview.length} karakter") {
-                editTextDialog("CV / Ringkasan Pengalaman", cicada.InterviewProfile.load(), singleLine = false) { v ->
-                    cicada.InterviewProfile.save(v); shown = null; build()
+                editTextDialog("CV / Ringkasan Pengalaman", InterviewProfile.load(), singleLine = false) { v ->
+                    InterviewProfile.save(v); shown = null; build()
                 }
             })))
 
