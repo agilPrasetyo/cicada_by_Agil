@@ -44,12 +44,11 @@ jobs:
       - name: Build
         run: |
           gradle --console=plain -q :app:assembleDebug
-          SHORT_SHA=$(git rev-parse --short HEAD)
-          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/Cicada-android-b${{ github.run_number }}-${SHORT_SHA}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/cicada_V${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: Cicada-android-b${{ github.run_number }}
-          path: android/app/build/outputs/apk/debug/Cicada-android-b${{ github.run_number }}-*.apk
+          name: cicada_V${{ github.run_number }}
+          path: android/app/build/outputs/apk/debug/cicada_V${{ github.run_number }}.apk
       - name: Release build
         run: gradle --console=plain -q :app:assembleRelease
       # The release workflow's signing, tried before a tag needs it. The signed APK is deleted: the
