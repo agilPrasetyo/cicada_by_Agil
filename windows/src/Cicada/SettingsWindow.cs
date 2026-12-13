@@ -61,6 +61,7 @@ sealed partial class SettingsWindow : Window
             Card(Icons.Globe, L("翻译成"), null, Ui.Choice(Ui.TargetOptions(), app.Settings.Target, app.SetTarget)),
             Card(null, L("纪要语言"), null, Ui.Choice([("system", L("和字幕一样")), .. Languages.Targets.Select(t => (t.Code, t.Name))], app.Settings.NotesLanguage, v => { app.Settings.NotesLanguage = v; Save(); })),
             Card(null, L("界面语言"), L("重新打开知了后生效"), Ui.Choice([("system", L("跟随系统")), ("zh-Hans", "简体中文"), ("en", "English"), ("ja", "日本語"), ("ko", "한국어")], app.Settings.UiLanguage, v => { app.Settings.UiLanguage = v; Save(); }))));
+        Section(page, "interview", "Interview Helper", InterviewCards());
         if (current == "words") Section(page, "words", L("词表"), WordCards());
         var size = new Slider { Minimum = 18, Maximum = 32, Value = app.Settings.SubtitleSize, Width = 200, IsSnapToTickEnabled = true, TickFrequency = 1, VerticalAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(size, L("字幕文字大小"));
@@ -140,7 +141,7 @@ sealed partial class SettingsWindow : Window
         nav.Children.Clear();
         (string id, string icon, string label)[] items =
         [
-            ("ai", Icons.Key, L("AI 服务")), ("lang", Icons.Globe, L("语言")), ("words", Icons.List, L("词表")), ("listen", Icons.Wave, L("听的时候")),
+            ("ai", Icons.Key, L("AI 服务")), ("lang", Icons.Globe, L("语言")), ("interview", Icons.Notes, "Interview Helper"), ("words", Icons.List, L("词表")), ("listen", Icons.Wave, L("听的时候")),
             ("speak", Icons.Mic, L("同声传译")), ("end", Icons.Stop, L("结束会议")), ("privacy", Icons.Shield, L("隐私与启动")), ("about", Icons.Info, L("关于")),
         ];
         foreach (var (id, icon, label) in items)
@@ -1005,6 +1006,57 @@ sealed partial class SettingsWindow : Window
         app.AIChanged();
         Render();
         await Task.CompletedTask;
+    }
+
+    FrameworkElement[] InterviewCards()
+    {
+        var s = app.Settings;
+        var roleBox = new TextBox { Text = s.InterviewRole, Width = 240 };
+        roleBox.LostFocus += (_, _) => { s.InterviewRole = roleBox.Text.Trim(); Save(); };
+
+        var cvBox = new TextBox
+        {
+            Text = InterviewProfile.Load(),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            Height = 200,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            Padding = new Thickness(8, 6, 8, 6),
+        };
+        cvBox.LostFocus += (_, _) => InterviewProfile.Save(cvBox.Text);
+
+        var savedHint = Ui.Text("", 12, Palette.AccentText);
+        var saveBtn = Ui.Button("Simpan CV", () =>
+        {
+            s.InterviewRole = roleBox.Text.Trim();
+            Save();
+            InterviewProfile.Save(cvBox.Text);
+            savedHint.Text = "CV tersimpan";
+        }, Ui.Kind.Primary, height: 32);
+        var openFile = Ui.LinkText("Buka cv-profile.txt", () =>
+        {
+            if (!File.Exists(Paths.CvProfile)) InterviewProfile.Save(cvBox.Text);
+            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Paths.CvProfile}\"") { UseShellExecute = true });
+        });
+
+        var cvPanel = new StackPanel { Margin = new Thickness(0, 12, 0, 12) };
+        cvPanel.Children.Add(Ui.Text("CV / Ringkasan Pengalaman & Proyek", 14, Palette.Ink));
+        var cvHelp = Ui.Helper("Tempel ringkasan CV, tech stack, pengalaman kerja, dan proyek andalan Anda di sini. AI akan memakai fakta ini untuk menyusun jawaban.");
+        cvHelp.Margin = new Thickness(0, 2, 0, 8);
+        cvPanel.Children.Add(cvHelp);
+        cvPanel.Children.Add(Ui.Field(cvBox));
+        var actions = Ui.Row(12, saveBtn, openFile, savedHint);
+        actions.Margin = new Thickness(0, 10, 0, 0);
+        cvPanel.Children.Add(actions);
+
+        return
+        [
+            Group(
+                Card(null, "Aktifkan Interview Helper", "Otomatis sarankan jawaban bahasa Inggris (STAR / teknis) + arti Bahasa Indonesia setiap lawan bicara selesai satu kalimat", Ui.Switch(s.InterviewHelper, v => { s.InterviewHelper = v; Save(); }, "Aktifkan Interview Helper")),
+                Card(null, "Posisi yang Dilamar", "Contoh: Software Engineer, Backend Developer", Ui.Field(roleBox)),
+                cvPanel),
+        ];
     }
 
     static FrameworkElement Keys(string combo)

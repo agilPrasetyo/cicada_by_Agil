@@ -50,6 +50,13 @@ public sealed class AppSettings
     [JsonPropertyName("updateLastChecked")] public DateTimeOffset? UpdateLastChecked { get; set; }
     [JsonPropertyName("updateNotified")] public string? UpdateNotified { get; set; }
     [JsonPropertyName("cableSpeakerNotified")] public bool CableSpeakerNotified { get; set; }
+    [JsonPropertyName("interviewHelper")] public bool InterviewHelper { get; set; } = true;
+    [JsonPropertyName("interviewRole")] public string InterviewRole { get; set; } = "Software Engineer";
+    [JsonPropertyName("notesPosition")] public string NotesPosition { get; set; } = "right";
+    [JsonPropertyName("notesLeft")] public double? NotesLeft { get; set; }
+    [JsonPropertyName("notesTop")] public double? NotesTop { get; set; }
+    [JsonPropertyName("notesWidth")] public double? NotesWidth { get; set; }
+    [JsonPropertyName("notesHeight")] public double? NotesHeight { get; set; }
 
     [JsonIgnore] public string TargetCode => Target == "system" ? Languages.FromSystem(CultureInfo.CurrentUICulture.Name) : Target;
     public AIConfig AIConfig() => Cicada.AIConfig.From(this);

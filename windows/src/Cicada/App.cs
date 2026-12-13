@@ -47,6 +47,7 @@ sealed class Controller
     public readonly LingClient Ling;
     public readonly SessionStore Store = new();
     public readonly NotesEngine Notes;
+    public readonly InterviewHelper Interview;
     public readonly Translator Translator;
     public readonly ListenEngine Listen;
     public readonly SpeakEngine Speak;
@@ -105,6 +106,8 @@ sealed class Controller
         Ling.Changed += Changed;
         SpeakerLabels.Voices = Settings.SpeakerVoices;
         Notes = new NotesEngine(Ling, Store);
+        Interview = new InterviewHelper(Ling, Store, Settings);
+        Interview.Changed += Changed;
         Translator = new Translator(Ling) { GoogleOff = Settings.GoogleOff };
         Translator.Changed += Changed;
         Listen = new ListenEngine(Ling, Translator, Store, Notes, Settings);
@@ -124,6 +127,8 @@ sealed class Controller
         RoomListen = new ListenEngine(Ling, Translator, Store, Notes, Settings, roomSide: true) { Fixes = Fixes };
         RoomListen.Changed += Changed;
         Listen.Changed += Changed;
+        Listen.LineCommitted += (id, line) => Interview.OnLineFinished(id, line);
+        RoomListen.LineCommitted += (id, line) => Interview.OnLineFinished(id, line);
         Notes.Changed += Changed;
         Store.Changed += _ => Changed();
         Store.Words += id => Dispatch.BeginInvoke(() => HeardWords(id));

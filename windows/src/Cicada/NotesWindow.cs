@@ -16,8 +16,12 @@ sealed class NotesWindow : Window
     string? builtFor;
     string tab = "notes";
     bool hiddenFromCapture;
-    bool renderQueued, placedSubtitles;
-    string? headerKey, tabsKey, barsKey;
+    bool renderQueued, placedSubtitles, placing;
+    bool autoScrollEnabled = true;
+    DateTime autoScrollResumeAt = DateTime.MinValue;
+    string? headerKey, tabsKey, barsKey, lastAnswerKey;
+    readonly DispatcherTimer saveBoundsTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    readonly DispatcherTimer autoScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(35) };
     readonly TextBlock clockText = Ui.Text("", 13, Palette.Secondary, wrap: false), dueText = Ui.Text("", 12, Palette.Tertiary, wrap: false);
 
     public NotesWindow(Controller app)
@@ -38,11 +42,35 @@ sealed class NotesWindow : Window
             ApplyCaptureSetting();
         };
         MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) try { DragMove(); } catch { } };
+        saveBoundsTimer.Tick += (_, _) =>
+        {
+            saveBoundsTimer.Stop();
+            if (Subtitles || placing || !IsVisible) return;
+            app.Settings.NotesLeft = Left;
+            app.Settings.NotesTop = Top;
+            app.Settings.NotesWidth = Width;
+            app.Settings.NotesHeight = Height;
+            app.Settings.Save();
+        };
+        LocationChanged += (_, _) => { if (!Subtitles && !placing && IsLoaded) { saveBoundsTimer.Stop(); saveBoundsTimer.Start(); } };
+        autoScrollTimer.Tick += (_, _) =>
+        {
+            if (!IsVisible || Subtitles || !autoScrollEnabled || !app.Settings.InterviewHelper) return;
+            if (tab is not ("interview" or "notes")) return;
+            if (string.IsNullOrEmpty(app.Interview.AnswerEn) || DateTime.UtcNow < autoScrollResumeAt) return;
+            if (scroll.ScrollableHeight <= 0 || scroll.VerticalOffset >= scroll.ScrollableHeight) return;
+            scroll.ScrollToVerticalOffset(Math.Min(scroll.ScrollableHeight, scroll.VerticalOffset + 0.55));
+        };
         clock.Tick += (_, _) => { Tick(); Pulse(); };
-        IsVisibleChanged += (_, _) => { if (IsVisible) clock.Start(); else clock.Stop(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) { clock.Start(); if (autoScrollEnabled) autoScrollTimer.Start(); }
+            else { clock.Stop(); autoScrollTimer.Stop(); }
+        };
         SizeChanged += (_, e) =>
         {
-            if (!Subtitles || !e.HeightChanged) return;
+            if (!Subtitles) { if (!placing && IsLoaded) { saveBoundsTimer.Stop(); saveBoundsTimer.Start(); } return; }
+            if (!e.HeightChanged) return;
             if (e.PreviousSize.Height <= 0 || !placedSubtitles) { Top = SystemParameters.WorkArea.Bottom - e.NewSize.Height - 16 + Ui.ShadowRoom; placedSubtitles = true; }
             else Top -= e.NewSize.Height - e.PreviousSize.Height;
         };
@@ -54,20 +82,58 @@ sealed class NotesWindow : Window
 
     public void Place()
     {
-        var area = SystemParameters.WorkArea;
-        if (Subtitles)
+        placing = true;
+        try
         {
-            SizeToContent = SizeToContent.Height; MinHeight = 80; MinWidth = 480;
-            Width = Math.Min(900, area.Width - 48) + 2 * Ui.ShadowRoom;
-            Left = area.Left + (area.Width - Width) / 2; Top = area.Bottom - Math.Max(ActualHeight, MinHeight) - 16 + Ui.ShadowRoom;
-            placedSubtitles = ActualHeight > 0;
+            var area = SystemParameters.WorkArea;
+            if (Subtitles)
+            {
+                SizeToContent = SizeToContent.Height; MinHeight = 80; MinWidth = 480;
+                Width = Math.Min(900, area.Width - 48) + 2 * Ui.ShadowRoom;
+                Left = area.Left + (area.Width - Width) / 2; Top = area.Bottom - Math.Max(ActualHeight, MinHeight) - 16 + Ui.ShadowRoom;
+                placedSubtitles = ActualHeight > 0;
+            }
+            else
+            {
+                SizeToContent = SizeToContent.Manual; MinHeight = 360; MinWidth = 340;
+                if (app.Settings.NotesLeft is { } l && app.Settings.NotesTop is { } t
+                    && app.Settings.NotesWidth is { } w && app.Settings.NotesHeight is { } h
+                    && l + w > SystemParameters.VirtualScreenLeft + 40 && l < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 40
+                    && t + h > SystemParameters.VirtualScreenTop + 40 && t < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 40)
+                {
+                    Width = w; Height = h; Left = l; Top = t;
+                }
+                else if (app.Settings.NotesPosition == "center")
+                {
+                    Width = Math.Min(580, area.Width - 48) + 2 * Ui.ShadowRoom;
+                    Height = Math.Min(460, area.Height - 48) + 2 * Ui.ShadowRoom;
+                    Left = area.Left + (area.Width - Width) / 2;
+                    Top = area.Top + 8 - Ui.ShadowRoom;
+                }
+                else
+                {
+                    Width = 400 + 2 * Ui.ShadowRoom; Height = Math.Min(820, area.Height - 32) + 2 * Ui.ShadowRoom;
+                    Left = area.Right - Width - 16 + Ui.ShadowRoom; Top = area.Top + 16 - Ui.ShadowRoom;
+                }
+            }
         }
-        else
+        finally
         {
-            SizeToContent = SizeToContent.Manual; MinHeight = 360; MinWidth = 340;
-            Width = 400 + 2 * Ui.ShadowRoom; Height = Math.Min(820, area.Height - 32) + 2 * Ui.ShadowRoom;
-            Left = area.Right - Width - 16 + Ui.ShadowRoom; Top = area.Top + 16 - Ui.ShadowRoom;
+            placing = false;
         }
+    }
+
+    void TogglePosition()
+    {
+        app.Settings.NotesPosition = app.Settings.NotesPosition == "center" ? "right" : "center";
+        app.Settings.NotesLeft = null;
+        app.Settings.NotesTop = null;
+        app.Settings.NotesWidth = null;
+        app.Settings.NotesHeight = null;
+        app.Settings.Save();
+        Place();
+        headerKey = null;
+        Render();
     }
 
     public void ApplyCaptureSetting()
@@ -154,6 +220,13 @@ sealed class NotesWindow : Window
             header = new ContentControl(); bars = new ContentControl(); ending = new ContentControl(); endingKey = null; live = new ContentControl(); tabs = new ContentControl(); footer = new ContentControl();
             ask = new ContentControl(); toast = new ContentControl(); askKey = toastKey = null;
             scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(20, 16, 16, 12) };
+            scroll.PreviewMouseWheel += (_, e) =>
+            {
+                e.Handled = true;
+                autoScrollResumeAt = DateTime.UtcNow.AddSeconds(4);
+                var next = Math.Clamp(scroll.VerticalOffset - e.Delta * 0.22, 0, scroll.ScrollableHeight);
+                scroll.ScrollToVerticalOffset(next);
+            };
             Content = Subtitles ? SubtitleFrame() : PanelFrame();
         }
         var key = $"{app.Listen.Listening}|{app.MicOn}|{app.Settings.ShowInCapture}|{hiddenFromCapture}";
@@ -176,8 +249,23 @@ sealed class NotesWindow : Window
         var atBottom = scroll.VerticalOffset >= scroll.ScrollableHeight - 4;
         var offset = scroll.VerticalOffset;
         soundBars.Clear();
-        scroll.Content = tab == "transcript" ? Transcript() : NotesBody();
-        if (tab == "transcript" && atBottom) scroll.ScrollToEnd(); else scroll.ScrollToVerticalOffset(offset);
+        scroll.Content = tab switch
+        {
+            "transcript" => Transcript(),
+            "interview" => InterviewTabBody(),
+            _ => NotesBody(),
+        };
+        var answerKey = app.Interview.AnswerEn;
+        var newAnswer = !string.IsNullOrEmpty(answerKey) && answerKey != lastAnswerKey;
+        if (newAnswer)
+        {
+            lastAnswerKey = answerKey;
+            autoScrollResumeAt = DateTime.UtcNow.AddSeconds(2.5);
+            if (autoScrollEnabled) autoScrollTimer.Start();
+        }
+        if (tab == "transcript" && atBottom) scroll.ScrollToEnd();
+        else if (newAnswer && tab is "interview" or "notes") scroll.ScrollToTop();
+        else scroll.ScrollToVerticalOffset(offset);
     }
 
     // MARK: The panel
@@ -242,7 +330,10 @@ sealed class NotesWindow : Window
             left.Children.Add(Gap(Ui.Text(L("知了"), 14, Palette.Ink, FontWeights.Bold, wrap: false), 8));
         }
         var right = new StackPanel { Orientation = Orientation.Horizontal };
-        right.Children.Add(Ui.IconButton(Icons.Subtitles, L("换成字幕条"), () => app.SetView("subtitles"), Palette.Body, 34, 16));
+        var posBtn = Ui.Button(app.Settings.NotesPosition == "center" ? "Kanan" : "Tengah", TogglePosition, Ui.Kind.Pale, height: 28);
+        posBtn.MinWidth = 0; posBtn.Padding = new Thickness(10, 0, 10, 0); posBtn.FontSize = 12;
+        right.Children.Add(posBtn);
+        right.Children.Add(Gap(Ui.IconButton(Icons.Subtitles, L("换成字幕条"), () => app.SetView("subtitles"), Palette.Body, 34, 16), 4));
         var main = listen.Listening
             ? Ui.Button(L("结束"), app.RequestStop, Ui.Kind.Pale, Icons.Stop, 32, iconFill: true)
             : Ui.Button(L("开始听"), () => _ = app.ToggleListening(), Ui.Kind.Accent, Icons.Wave, 32);
@@ -348,7 +439,14 @@ sealed class NotesWindow : Window
             if (line.Dst is not null && line.Dst != line.Src) stack.Children.Add(Gap(Ui.Text(line.Shown, 13, NightBody), 6, top: true));
             stack.Children.Add(Gap(Ui.Text(line.Dst ?? line.Shown, 16, Brushes.White, FontWeights.Bold), 6, top: true));
         }
-        return new Border { Background = Palette.Night, CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 14, 16, 14), Child = stack, MinHeight = 96 };
+        var liveScroll = new ScrollViewer
+        {
+            Content = stack,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        liveScroll.ScrollToEnd();
+        return new Border { Background = Palette.Night, CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 12, 16, 12), Child = liveScroll, Height = 114 };
     }
 
     static readonly SolidColorBrush NightAccent = new(Color.FromRgb(0xFF, 0x8A, 0x5C)), NightBody = new(Color.FromRgb(0xD9, 0xDC, 0xE1));
@@ -356,6 +454,8 @@ sealed class NotesWindow : Window
     FrameworkElement TabRow()
     {
         var count = app.Listen.SessionId is { } id ? app.Store.Get(id)?.Lines.Count ?? 0 : 0;
+        if (app.Settings.InterviewHelper)
+            return Ui.Segmented([("notes", L("纪要")), ("interview", "Interview"), ("transcript", count > 0 ? $"{L("文字记录")} {count}" : L("文字记录"))], tab, t => { tab = t; Render(); }, fill: true, height: 30);
         return Ui.Segmented([("notes", L("纪要")), ("transcript", count > 0 ? $"{L("文字记录")} {count}" : L("文字记录"))], tab, t => { tab = t; Render(); }, fill: true, height: 30);
     }
 
@@ -367,10 +467,90 @@ sealed class NotesWindow : Window
         return null;
     }
 
+    FrameworkElement InterviewTabBody()
+    {
+        var stack = new StackPanel();
+        stack.Children.Add(InterviewCard());
+        return stack;
+    }
+
+    FrameworkElement InterviewCard()
+    {
+        var iv = app.Interview;
+        var card = new StackPanel();
+        var title = Ui.Text("Interview Helper", 14, Palette.Ink, FontWeights.Bold, wrap: false);
+        var headerLeft = Ui.Row(8, title);
+        if (iv.Status == InterviewHelper.State.Thinking)
+            headerLeft.Children.Add(Gap(Ui.Badge("Thinking..."), 8));
+        else if (iv.Status == InterviewHelper.State.Failed)
+            headerLeft.Children.Add(Gap(Ui.Text("Gagal", 12, Palette.Danger, wrap: false), 8));
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        actions.Children.Add(Ui.LinkText(autoScrollEnabled ? "Pause Scroll" : "Auto Scroll", () =>
+        {
+            autoScrollEnabled = !autoScrollEnabled;
+            if (autoScrollEnabled) { autoScrollResumeAt = DateTime.UtcNow; autoScrollTimer.Start(); }
+            else autoScrollTimer.Stop();
+            Render();
+        }, 12));
+        if (app.Listen.SessionId is { } sid)
+            actions.Children.Add(Gap(Ui.LinkText("Regenerate", () => iv.SuggestLatest(sid), 12), 10));
+        if (!string.IsNullOrEmpty(iv.AnswerEn))
+            actions.Children.Add(Gap(Ui.LinkText("Copy", () => { try { Clipboard.SetText(iv.AnswerEn); } catch { } }, 12), 10));
+        actions.Children.Add(Gap(Ui.LinkText("CV Settings", () => { app.ShowSettings(); app.SettingsPage("interview"); }, 12), 10));
+
+        card.Children.Add(Ui.Spread(headerLeft, actions));
+
+        if (!string.IsNullOrEmpty(iv.Question))
+        {
+            var q = Ui.Text("HR: " + iv.Question, 12, Palette.Secondary);
+            card.Children.Add(Gap(q, 8, top: true));
+        }
+
+        if (!string.IsNullOrEmpty(iv.AnswerEn))
+        {
+            var enLabel = Ui.Text("Suggested Answer (English)", 11, Palette.AccentText, FontWeights.SemiBold);
+            card.Children.Add(Gap(enLabel, 8, top: true));
+            var en = Ui.Text(iv.AnswerEn, 14, Palette.Ink);
+            en.LineHeight = 22;
+            card.Children.Add(Gap(en, 4, top: true));
+
+            if (!string.IsNullOrEmpty(iv.MeaningId))
+            {
+                var idLabel = Ui.Text("Arti (Bahasa Indonesia)", 11, Palette.Secondary, FontWeights.SemiBold);
+                card.Children.Add(Gap(idLabel, 8, top: true));
+                var idText = Ui.Text(iv.MeaningId, 13, Palette.Body);
+                idText.LineHeight = 20;
+                card.Children.Add(Gap(idText, 4, top: true));
+            }
+        }
+        else if (iv.Status == InterviewHelper.State.Failed && !string.IsNullOrEmpty(iv.Error))
+        {
+            card.Children.Add(Gap(Ui.Text(iv.Error, 12, Palette.Danger), 8, top: true));
+        }
+        else if (iv.Status != InterviewHelper.State.Thinking)
+        {
+            var hint = Ui.Text("Mulai Listen dan biarkan pewawancara berbicara. Draf jawaban bahasa Inggris (STAR / teknis) + artinya akan muncul otomatis setiap lawan bicara selesai satu kalimat.", 12, Palette.Secondary);
+            card.Children.Add(Gap(hint, 8, top: true));
+        }
+
+        return new Border
+        {
+            Background = Palette.Surface,
+            BorderBrush = Palette.Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 0, 0, 14),
+            Child = card,
+        };
+    }
+
     FrameworkElement NotesBody()
     {
         var notes = app.Notes.Notes;
         var body = new StackPanel();
+        if (app.Settings.InterviewHelper) body.Children.Add(InterviewCard());
         if (notes.IsEmpty)
         {
             var heard = app.Listen.SessionId is { } id ? app.Store.Get(id)?.Lines.Count ?? 0 : 0;

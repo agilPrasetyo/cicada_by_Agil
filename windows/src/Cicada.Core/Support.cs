@@ -20,6 +20,7 @@ public static class Paths
 
     public static string Sessions => Path.Combine(Root, "Sessions");
     public static string Settings => Path.Combine(Root, "settings.json");
+    public static string CvProfile => Path.Combine(Root, "cv-profile.txt");
     public static string KeyFile(string service = "ling") => Path.Combine(Root, service == "ling" ? "ling-api-key" : "ai-key-" + service);
     public static string Log => Path.Combine(Path.GetTempPath(), Dev ? "cicada-dev-debug.log" : "cicada-debug.log");
 }
@@ -48,18 +49,21 @@ public static class Languages
     [
         new("English", "en"), new("日本語", "ja"), new("中文", "zh-CN"), new("한국어", "ko"),
         new("Español", "es"), new("Français", "fr"), new("Deutsch", "de"), new("Português", "pt"),
+        new("Bahasa Indonesia", "id"),
     ];
 
     public static readonly Lang[] Targets =
     [
         new("简体中文", "zh-CN"), new("繁體中文", "zh-TW"), new("English", "en"), new("日本語", "ja"),
         new("한국어", "ko"), new("Español", "es"), new("Français", "fr"), new("Deutsch", "de"), new("Português", "pt"),
+        new("Bahasa Indonesia", "id"),
     ];
 
     public static string EnglishName(string code) => code switch
     {
         "zh-CN" => "Simplified Chinese",
         "zh-TW" => "Traditional Chinese",
+        "id" => "Indonesian",
         _ => TryCulture(code)?.EnglishName ?? code,
     };
 
@@ -82,6 +86,7 @@ public static class Languages
         var head = r.Split('-', '_')[0].ToLowerInvariant();
         if (head is "zh" or "cmn" or "yue")
             return r.Contains("TW", StringComparison.OrdinalIgnoreCase) || r.Contains("Hant", StringComparison.OrdinalIgnoreCase) ? "zh-TW" : "zh-CN";
+        if (head is "id" or "ind" or "indonesian") return "id";
         return head.Length is 2 or 3 ? head : fallback;
     }
 

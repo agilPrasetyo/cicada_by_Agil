@@ -67,6 +67,7 @@ public sealed class ListenEngine
     }
     public double Level { get; private set; }
     public event Action? Changed;
+    public event Action<string, TranscriptLine>? LineCommitted;
 
     public ListenEngine(LingClient ling, Translator translator, SessionStore store, NotesEngine notes, AppSettings settings)
     {
@@ -402,6 +403,7 @@ public sealed class ListenEngine
         }
         if (joined) store.Replace(id, line.Copy()); else store.Append(id, line.Copy());
         Fixes?.ApplyKnown(id, line.Id);
+        LineCommitted?.Invoke(id, line.Copy());
 
         var retranslate = (joined || line.Dst is null) && line.SrcLang != target;
         var context = line.SrcLang != target && ling.Usable ? Fixes?.Context(id, line.Id) : null;
