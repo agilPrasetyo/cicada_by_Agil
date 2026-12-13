@@ -252,7 +252,7 @@ object NotesViews {
 
     fun interviewCard(ui: Ui, app: CicadaApp): LinearLayout {
         val iv = app.interview
-        val ctx = ui.ctx
+        val ctx = ui.context
         val card = ui.stack(8).apply {
             background = ui.rounded(Palette.card, 22)
             setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(18))
