@@ -42,6 +42,7 @@ class CicadaApp : Application() {
     lateinit var ling: LingClient
     lateinit var store: SessionStore
     lateinit var notes: NotesEngine
+    lateinit var interview: InterviewHelper
     lateinit var translator: Translator
     lateinit var listen: ListenEngine
     lateinit var vocabulary: Vocabulary
@@ -90,6 +91,7 @@ class CicadaApp : Application() {
         folderExport = FolderExporter(this)
         background.execute { val t = System.currentTimeMillis(); store.load(); Log.d("store: loaded ${store.all().size} in ${System.currentTimeMillis() - t} ms") }
         notes = NotesEngine(ling, store)
+        interview = InterviewHelper(ling, store, settings, ::changed)
         translator = Translator(ling)
         translator.googleOff = settings.customOnly
         listen = ListenEngine(ling, translator, store, notes, settings)
@@ -112,6 +114,7 @@ class CicadaApp : Application() {
         voice = Voice(this)
         listen.onSaid = ::speakAloud
         listen.onWords = { main.post { endWatch?.heard(now()); setEnding(endWatch?.pending) } }
+        listen.onLineCommitted = { id, line -> interview.onLineFinished(id, line) }
         listen.onChange(::changed)
         notes.onChange(::changed)
         store.onChange { changed() }

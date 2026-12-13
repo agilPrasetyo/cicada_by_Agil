@@ -62,6 +62,23 @@ class SettingsActivity : Activity() {
                 s.uiLanguage = it; app.saveSettings(); app.loadStrings(); shown = null; recreate()
             })))
 
+        page.addView(ui.sectionLabel("Interview Helper"))
+        val cvPreview = cicada.InterviewProfile.load().trim()
+        page.addView(ui.group(listOf(
+            ui.switchRow("Aktifkan Interview Helper", "Otomatis sarankan jawaban bahasa Inggris + arti Bahasa Indonesia", s.interviewHelper) {
+                s.interviewHelper = it; app.saveSettings()
+            },
+            ui.listRow("Posisi yang Dilamar", null, trailing = value(s.interviewRole.ifBlank { "Software Engineer" })) {
+                editTextDialog("Posisi yang Dilamar", s.interviewRole, singleLine = true) { v ->
+                    s.interviewRole = v.trim().ifEmpty { "Software Engineer" }; app.saveSettings(); shown = null; render()
+                }
+            },
+            ui.listRow("CV / Ringkasan Pengalaman", if (cvPreview.isEmpty()) "Belum diisi" else "${cvPreview.length} karakter") {
+                editTextDialog("CV / Ringkasan Pengalaman", cicada.InterviewProfile.load(), singleLine = false) { v ->
+                    cicada.InterviewProfile.save(v); shown = null; render()
+                }
+            })))
+
         page.addView(ui.sectionLabel(L("听对方")))
         val voicesHere = app.listen.speakers?.available == true
         page.addView(ui.group(listOf(
@@ -144,6 +161,25 @@ class SettingsActivity : Activity() {
             android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_notification), mainExecutor) { result ->
             Log.d("tile: add request result $result")
         }
+    }
+
+    private fun editTextDialog(title: String, initial: String, singleLine: Boolean, onSave: (String) -> Unit) {
+        val input = android.widget.EditText(this).apply {
+            setText(initial)
+            if (singleLine) isSingleLine = true
+            else {
+                minLines = 6
+                maxLines = 12
+                gravity = Gravity.TOP or Gravity.START
+            }
+            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12))
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton("Simpan") { _, _ -> onSave(input.text.toString()) }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 
     private fun choiceRow(label: String, options: List<Pair<String, String>>, selected: String, helper: String? = null, changed: (String) -> Unit) =

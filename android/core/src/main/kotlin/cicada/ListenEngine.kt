@@ -69,6 +69,7 @@ class ListenEngine(
     // MARK: 我说 (面对面 only): hold, say something, release → Ming → spoken in their language.
 
     var onWords: (() -> Unit)? = null
+    var onLineCommitted: ((String, TranscriptLine) -> Unit)? = null
 
     var onSaid: ((text: String, lang: String) -> Unit)? = null
     @Volatile var holding = false; private set
@@ -356,6 +357,7 @@ class ListenEngine(
         if (!joined && heard.translation != null) translator.sentencesUntranslated = false
         if (joined) store.replace(id, copy) else store.append(id, copy)
         fixes?.applyKnown(copy.id, id)
+        onLineCommitted?.invoke(id, copy)
         if (voice != null) onVoice?.invoke(id)
         onWords?.invoke()
 

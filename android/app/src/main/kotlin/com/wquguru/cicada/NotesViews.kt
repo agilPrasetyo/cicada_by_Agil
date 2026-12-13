@@ -27,7 +27,8 @@ object NotesViews {
         return listOf(listen.listening, listen.sourceKind, listen.sessionId, listen.pending > 0, listen.problem, app.startProblem, silent(app), app.micSilenced,
                       line?.id, line?.shown, line?.dst, app.notes.status, app.notes.notes.updatedAt, app.notes.notes.covered,
                       app.ending?.deadline, app.ling.blocking, listen.problemKind, app.ling.provider.id, customOnlyUntranslated(app),
-                      line?.fixes, listen.sessionId?.let { app.fixes.asking(it)?.fix }, app.fixes.toastNow()?.at, app.settings.showInCapture).joinToString("|")
+                      line?.fixes, listen.sessionId?.let { app.fixes.asking(it)?.fix }, app.fixes.toastNow()?.at, app.settings.showInCapture,
+                     app.settings.interviewHelper, app.interview.status, app.interview.question, app.interview.answerEn, app.interview.error).joinToString("|")
     }
 
     fun status(app: CicadaApp): String {
@@ -246,6 +247,64 @@ object NotesViews {
             listOf(1f, 0.6f, 0.3f).forEach { a -> addView(ui.dot(Palette.accent, 6).apply { alpha = a }, LinearLayout.LayoutParams(ui.dp(6), ui.dp(6)).apply { rightMargin = ui.dp(5) }) }
             addView(ui.text(L("正在听下一句…"), 13f, Palette.secondary), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(4) })
         }, ui.lp(top = 12))
+        return card
+    }
+
+    fun interviewCard(ui: Ui, app: CicadaApp): LinearLayout {
+        val iv = app.interview
+        val ctx = ui.ctx
+        val card = ui.stack(8).apply {
+            background = ui.rounded(Palette.card, 22)
+            setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(18))
+        }
+        val statusText = when (iv.status) {
+            InterviewHelper.State.THINKING -> " · Thinking..."
+            InterviewHelper.State.FAILED -> " · Gagal"
+            else -> ""
+        }
+        val head = ui.text("Interview Helper$statusText", 15f, Palette.ink, bold = true)
+        card.addView(head)
+
+        val sid = app.listen.sessionId
+        val btnRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        fun chip(label: String, onClick: () -> Unit) = ui.text(label, 12f, Palette.link, bold = true).apply {
+            setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5))
+            background = ui.rounded(Palette.ground, 10)
+            setOnClickListener { onClick() }
+        }
+        if (sid != null) {
+            btnRow.addView(chip("Singkat") { iv.suggestLatest(sid, "short") })
+            btnRow.addView(chip("Detail") { iv.suggestLatest(sid, "detail") }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) }
+            })
+            btnRow.addView(chip("Regenerate") { iv.suggestLatest(sid, "auto") }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) }
+            })
+        }
+        val ans = iv.answerEn
+        if (!ans.isNullOrEmpty()) {
+            btnRow.addView(chip("Copy") {
+                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("Interview Answer", ans))
+            }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) } })
+        }
+        if (btnRow.childCount > 0) card.addView(btnRow)
+
+        iv.question?.takeIf { it.isNotEmpty() }?.let { q ->
+            card.addView(ui.text("HR: $q", 12f, Palette.secondary))
+        }
+        if (!ans.isNullOrEmpty()) {
+            card.addView(ui.text("Suggested Answer (English)", 11f, Palette.link, bold = true))
+            card.addView(ui.text(ans, 14f, Palette.ink))
+            iv.meaningId?.takeIf { it.isNotEmpty() }?.let { idText ->
+                card.addView(ui.text("Arti (Bahasa Indonesia)", 11f, Palette.secondary, bold = true))
+                card.addView(ui.text(idText, 13f, Palette.body))
+            }
+        } else if (iv.status == InterviewHelper.State.FAILED && !iv.error.isNullOrEmpty()) {
+            card.addView(ui.text(iv.error!!, 12f, Palette.link))
+        } else if (iv.status != InterviewHelper.State.THINKING) {
+            card.addView(ui.text("Mulai mendengarkan dan biarkan lawan bicara berbicara. Draf jawaban bahasa Inggris + artinya akan muncul otomatis di sini.", 12f, Palette.secondary))
+        }
         return card
     }
 

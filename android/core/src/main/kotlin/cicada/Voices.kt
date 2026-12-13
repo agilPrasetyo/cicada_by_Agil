@@ -65,6 +65,7 @@ object VoiceCatalog {
         "fr" -> "Merci à tous. Regardons ensemble le calendrier de lancement."
         "de" -> "Danke an alle. Schauen wir uns den Zeitplan für den Start an."
         "pt" -> "Obrigado a todos. Vamos ver o cronograma de lançamento."
+        "id" -> "Terima kasih semuanya. Mari kita lihat jadwal peluncuran dan tentukan siapa yang bertanggung jawab atas pengujian mikrofon."
         else -> "Thanks everyone. Let's look at the launch timeline and decide who owns the microphone tests."
     }
 }

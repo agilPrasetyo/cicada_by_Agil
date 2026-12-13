@@ -36,6 +36,8 @@ class AppSettings(
     var exportName: String = "",
     var updateLastChecked: Long? = null,
     var updateNotified: String? = null,
+    var interviewHelper: Boolean = true,
+    var interviewRole: String = "Software Engineer",
 ) {
     val targetCode: String get() = if (target == "system") Languages.myLanguage(systemLanguages()) else target
     val notesCode: String get() = if (notesLanguage == "system") targetCode else notesLanguage
@@ -60,6 +62,7 @@ class AppSettings(
         "speakVoices" to speakVoices.toSortedMap(), "fixMisheard" to fixMisheard, "askNames" to askNames,
         "exportOn" to exportOn, "exportFolder" to exportFolder, "exportName" to exportName,
         "updateLastChecked" to updateLastChecked, "updateNotified" to updateNotified,
+        "interviewHelper" to interviewHelper, "interviewRole" to interviewRole,
     )
 
     fun save() {
@@ -98,6 +101,8 @@ class AppSettings(
                             exportOn = o["exportOn"].bool() ?: false, exportFolder = o["exportFolder"].str() ?: "",
                             exportName = o["exportName"].str() ?: "",
                             updateLastChecked = (o["updateLastChecked"] as? Number)?.toLong(), updateNotified = o["updateNotified"].str(),
+                            interviewHelper = o["interviewHelper"].bool() ?: true,
+                            interviewRole = o["interviewRole"].str() ?: d.interviewRole,
                         )
                     }
                 }

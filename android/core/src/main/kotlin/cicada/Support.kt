@@ -10,6 +10,7 @@ object Paths {
     @Volatile var log: File = File(System.getProperty("java.io.tmpdir"), "cicada-debug.log")
     val sessions get() = File(root, "Sessions")
     val settings get() = File(root, "settings.json")
+    val cvProfile get() = File(root, "cv-profile.txt")
     val vocabulary get() = File(root, "vocabulary.json")
     val keyFile get() = keyFile("ling")
     fun keyFile(service: String) = File(root, if (service == "ling") "ling-api-key" else "ai-key-$service")
@@ -39,16 +40,19 @@ object Languages {
     val sources = listOf(
         Lang("English", "en"), Lang("日本語", "ja"), Lang("中文", "zh-CN"), Lang("한국어", "ko"),
         Lang("Español", "es"), Lang("Français", "fr"), Lang("Deutsch", "de"), Lang("Português", "pt"),
+        Lang("Bahasa Indonesia", "id"),
     )
 
     val targets = listOf(
         Lang("简体中文", "zh-CN"), Lang("繁體中文", "zh-TW"), Lang("English", "en"), Lang("日本語", "ja"),
         Lang("한국어", "ko"), Lang("Español", "es"), Lang("Français", "fr"), Lang("Deutsch", "de"), Lang("Português", "pt"),
+        Lang("Bahasa Indonesia", "id"),
     )
 
     fun englishName(code: String): String = when (code) {
         "zh-CN" -> "Simplified Chinese"
         "zh-TW" -> "Traditional Chinese"
+        "id" -> "Indonesian"
         else -> Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH).ifEmpty { code }
     }
 
@@ -74,6 +78,7 @@ object Languages {
         val head = r.split('-', '_')[0].lowercase()
         if (head == "zh" || head == "cmn" || head == "yue")
             return if (r.contains("TW", ignoreCase = true) || r.contains("Hant", ignoreCase = true)) "zh-TW" else "zh-CN"
+        if (head == "id" || head == "ind" || head == "indonesian") return "id"
         return if (head.length == 2 || head.length == 3) head else fallback
     }
 
