@@ -148,7 +148,10 @@ class CicadaApp : Application() {
     }
 
     fun loadStrings() {
-        val ui = if (settings.uiLanguage == "system") Locale.getDefault().toLanguageTag() else settings.uiLanguage
+        val ui = if (settings.uiLanguage == "system") {
+            val sys = Locale.getDefault()
+            if (sys.language in setOf("zh", "ja", "ko")) sys.toLanguageTag() else "en"
+        } else settings.uiLanguage
         Strings.load(ui) { rel -> try { assets.open("Resources/$rel").use { it.readBytes().toString(Charsets.UTF_8) } } catch (_: Exception) { null } }
     }
 
