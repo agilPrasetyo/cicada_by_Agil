@@ -202,6 +202,7 @@ public sealed class InterviewHelper
             - Continue naturally from the recent conversation history; do NOT repeat points the Candidate already just explained unless asked to elaborate.
             - Keep the English natural, clear, and easy to read aloud.
             - Do NOT invent fake companies or projects not in the CV.
+            - If the interviewer asks for personal facts, numbers, or preferences NOT in the CV (e.g., family names, exact salary, availability date, address), NEVER guess or invent them—give an honest, natural sentence template with a clear bracket placeholder like `[...]` (e.g., "My mother's name is [Your Mother's Name].").
 
             Reply strictly as valid JSON with exactly two string fields:
             {"english": "<natural spoken English answer>", "indonesian": "<accurate Indonesian translation/meaning of the English answer>"}
