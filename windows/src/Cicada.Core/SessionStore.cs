@@ -232,9 +232,14 @@ public sealed class SessionStore
         b.AppendLine($"## {Strings.L("文字记录")}").AppendLine();
         var numbers = SpeakerLabels.Voices ? SpeakerLabels.Numbers(s.Lines) : [];
         var names = SpeakerLabels.Names(s);
+        var hasRoom = s.Lines.Any(x => x.Via == "room");
         foreach (var l in s.Lines.OrderBy(x => x.T))
         {
-            var who = l.Speaker == "me" ? Strings.L("你 · 同传") : numbers.TryGetValue(l.Id, out var num) ? names.GetValueOrDefault(num) ?? Strings.LF("说话人 %lld", num) : null;
+            var who = l.Speaker == "me" ? Strings.L("你 · 同传")
+                : l.Via == "room" ? "You"
+                : numbers.TryGetValue(l.Id, out var num) ? names.GetValueOrDefault(num) ?? Strings.LF("说话人 %lld", num)
+                : hasRoom ? "Interviewer"
+                : null;
             b.AppendLine($"**{Languages.Clock(l.T)}**{(who is null ? "" : $" {who}：")} {l.Shown}  ");
             if (!string.IsNullOrEmpty(l.Dst) && l.Dst != l.Src && l.Dst != l.Shown) b.AppendLine($"{l.Dst}");
             b.AppendLine();
