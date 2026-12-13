@@ -40,6 +40,9 @@ class InterviewHelper(
     @Volatile var answerEn: String? = null; private set
     @Volatile var meaningId: String? = null; private set
     @Volatile var error: String? = null; private set
+    @Volatile var locked: Boolean = false; private set
+    @Volatile var autoLock: Boolean = true
+    @Volatile var pendingQuestion: String? = null; private set
 
     fun reset() {
         generation.incrementAndGet()
@@ -51,8 +54,26 @@ class InterviewHelper(
             answerEn = null
             meaningId = null
             error = null
+            locked = false
+            pendingQuestion = null
         }
         changed()
+    }
+
+    fun toggleLock() {
+        synchronized(gate) {
+            locked = !locked
+            if (!locked) pendingQuestion = null
+        }
+        changed()
+    }
+
+    fun answerPending(sessionId: String?) {
+        synchronized(gate) {
+            locked = false
+            pendingQuestion = null
+        }
+        suggestLatest(sessionId, "auto")
     }
 
     fun onLineFinished(sessionId: String, line: TranscriptLine) {
@@ -66,9 +87,15 @@ class InterviewHelper(
             if (lastLineId == line.id && lastLineSrc == text) return
             lastLineId = line.id
             lastLineSrc = text
+            if (locked) {
+                pendingQuestion = text
+                changed()
+                return
+            }
             gen = generation.incrementAndGet()
             status = State.THINKING
             question = text
+            pendingQuestion = null
             error = null
         }
         changed()
@@ -85,6 +112,8 @@ class InterviewHelper(
         synchronized(gate) {
             lastLineId = latest.id
             lastLineSrc = text
+            locked = false
+            pendingQuestion = null
             gen = generation.incrementAndGet()
             status = State.THINKING
             question = text
@@ -116,6 +145,7 @@ class InterviewHelper(
                 answerEn = en
                 meaningId = id
                 error = null
+                if (autoLock) locked = true
             }
             changed()
         } catch (e: Exception) {

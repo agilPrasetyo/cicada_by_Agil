@@ -536,13 +536,14 @@ sealed class NotesWindow : Window
             headerLeft.Children.Add(Gap(Ui.Text("Gagal", 12, Palette.Danger, wrap: false), 8));
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
-        actions.Children.Add(Ui.LinkText(autoScrollEnabled ? "Pause Scroll" : "Auto Scroll", () =>
+        actions.Children.Add(Ui.LinkText(iv.Locked ? "Unlock" : "Lock", iv.ToggleLock, 12));
+        actions.Children.Add(Gap(Ui.LinkText(autoScrollEnabled ? "Pause Scroll" : "Auto Scroll", () =>
         {
             autoScrollEnabled = !autoScrollEnabled;
             if (autoScrollEnabled) { autoScrollResumeAt = DateTime.UtcNow; autoScrollTimer.Start(); }
             else autoScrollTimer.Stop();
             Render();
-        }, 12));
+        }, 12), 10));
         if (app.Listen.SessionId is { } sid)
         {
             actions.Children.Add(Gap(Ui.LinkText("Singkat", () => iv.SuggestLatest(sid, "short"), 12), 10));
@@ -554,6 +555,18 @@ sealed class NotesWindow : Window
         actions.Children.Add(Gap(Ui.LinkText("CV Settings", () => { app.ShowSettings(); app.SettingsPage("interview"); }, 12), 10));
 
         card.Children.Add(Ui.Spread(headerLeft, actions));
+
+        if (iv.Locked)
+        {
+            var lockMsg = string.IsNullOrEmpty(iv.PendingQuestion)
+                ? "Terkunci: jawaban tidak akan berubah sampai Anda klik Unlock / Next."
+                : $"Terkunci · Ucapan baru: \"{iv.PendingQuestion}\"";
+            var lockBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+            lockBar.Children.Add(Ui.Text(lockMsg, 11, Palette.AccentText));
+            if (!string.IsNullOrEmpty(iv.PendingQuestion) && app.Listen.SessionId is { } psid)
+                lockBar.Children.Add(Gap(Ui.LinkText("Jawab Terbaru", () => iv.AnswerPending(psid), 11), 8));
+            card.Children.Add(lockBar);
+        }
 
         if (!string.IsNullOrEmpty(iv.Question))
         {

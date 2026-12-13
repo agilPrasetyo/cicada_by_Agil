@@ -37,7 +37,7 @@ class ListeningActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ui = Ui(this)
-        tab = savedInstanceState?.getInt("tab") ?: if (cicada.listen.sourceKind == "mic") 1 else 0
+        tab = savedInstanceState?.getInt("tab") ?: if (cicada.listen.sourceKind == "mic" && !cicada.settings.interviewHelper) 1 else 0
         badgeText = ui.text(NotesViews.status(cicada), 14f, Palette.ink, bold = true, lines = 1).apply { fontFeatureSettings = "tnum" }
         val badge = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

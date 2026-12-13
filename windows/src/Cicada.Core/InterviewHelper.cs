@@ -49,6 +49,8 @@ public sealed class InterviewHelper
     public string? AnswerEn { get; private set; }
     public string? MeaningId { get; private set; }
     public string? Error { get; private set; }
+    public bool Locked { get; private set; }
+    public string? PendingQuestion { get; private set; }
     public event Action? Changed;
 
     public InterviewHelper(LingClient ling, SessionStore store, AppSettings settings)
@@ -72,8 +74,30 @@ public sealed class InterviewHelper
             AnswerEn = null;
             MeaningId = null;
             Error = null;
+            Locked = false;
+            PendingQuestion = null;
         }
         Changed?.Invoke();
+    }
+
+    public void ToggleLock()
+    {
+        lock (gate)
+        {
+            Locked = !Locked;
+            if (!Locked) PendingQuestion = null;
+        }
+        Changed?.Invoke();
+    }
+
+    public void AnswerPending(string? sessionId)
+    {
+        lock (gate)
+        {
+            Locked = false;
+            PendingQuestion = null;
+        }
+        SuggestLatest(sessionId, "auto");
     }
 
     public void OnLineFinished(string sessionId, TranscriptLine line)
@@ -89,12 +113,19 @@ public sealed class InterviewHelper
             if (lastLineId == line.Id && lastLineSrc == text) return;
             lastLineId = line.Id;
             lastLineSrc = text;
+            if (Locked)
+            {
+                PendingQuestion = text;
+                Changed?.Invoke();
+                return;
+            }
             inFlight?.Cancel();
             inFlight?.Dispose();
             cts = new CancellationTokenSource();
             inFlight = cts;
             Status = State.Thinking;
             Question = text;
+            PendingQuestion = null;
             Error = null;
         }
         Changed?.Invoke();
@@ -115,6 +146,8 @@ public sealed class InterviewHelper
         {
             lastLineId = latest.Id;
             lastLineSrc = text;
+            Locked = false;
+            PendingQuestion = null;
             inFlight?.Cancel();
             inFlight?.Dispose();
             cts = new CancellationTokenSource();

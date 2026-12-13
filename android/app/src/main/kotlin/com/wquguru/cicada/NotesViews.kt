@@ -29,7 +29,7 @@ object NotesViews {
                       line?.id, line?.shown, line?.dst, app.notes.status, app.notes.notes.updatedAt, app.notes.notes.covered,
                       app.ending?.deadline, app.ling.blocking, listen.problemKind, app.ling.provider.id, customOnlyUntranslated(app),
                       line?.fixes, listen.sessionId?.let { app.fixes.asking(it)?.fix }, app.fixes.toastNow()?.at, app.settings.showInCapture,
-                     app.settings.interviewHelper, app.interview.status, app.interview.question, app.interview.answerEn, app.interview.error).joinToString("|")
+                     app.settings.interviewHelper, app.interview.status, app.interview.question, app.interview.answerEn, app.interview.error, app.interview.locked, app.interview.pendingQuestion).joinToString("|")
     }
 
     fun status(app: CicadaApp): String {
@@ -258,9 +258,10 @@ object NotesViews {
             background = ui.rounded(Palette.card, 22)
             setPadding(ui.dp(18), ui.dp(16), ui.dp(18), ui.dp(18))
         }
-        val statusText = when (iv.status) {
-            InterviewHelper.State.THINKING -> " · Thinking..."
-            InterviewHelper.State.FAILED -> " · Gagal"
+        val statusText = when {
+            iv.status == InterviewHelper.State.THINKING -> " · Thinking..."
+            iv.status == InterviewHelper.State.FAILED -> " · Gagal"
+            iv.locked -> " · Terkunci"
             else -> ""
         }
         val head = ui.text("Interview Helper$statusText", 15f, Palette.ink, bold = true)
@@ -273,12 +274,15 @@ object NotesViews {
             background = ui.rounded(Palette.ground, 10)
             setOnClickListener { onClick() }
         }
+        btnRow.addView(chip(if (iv.locked) "Unlock" else "Lock") { iv.toggleLock() })
         if (sid != null) {
-            btnRow.addView(chip("Singkat") { iv.suggestLatest(sid, "short") })
+            btnRow.addView(chip("Singkat") { iv.suggestLatest(sid, "short") }.apply {
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) }
+            })
             btnRow.addView(chip("Detail") { iv.suggestLatest(sid, "detail") }.apply {
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) }
             })
-            btnRow.addView(chip("Regenerate") { iv.suggestLatest(sid, "auto") }.apply {
+            btnRow.addView(chip("Next") { iv.answerPending(sid) }.apply {
                 layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) }
             })
         }
@@ -290,6 +294,13 @@ object NotesViews {
             }.apply { layoutParams = LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ui.dp(8) } })
         }
         if (btnRow.childCount > 0) card.addView(btnRow)
+
+        if (iv.locked) {
+            val pq = iv.pendingQuestion
+            val msg = if (!pq.isNullOrEmpty()) "Terkunci · Ucapan baru: \"$pq\" (tekan Next untuk jawab)"
+                      else "Terkunci · Jawaban tidak berubah saat Anda membaca."
+            card.addView(ui.text(msg, 12f, Palette.link))
+        }
 
         iv.question?.takeIf { it.isNotEmpty() }?.let { q ->
             card.addView(ui.text("HR: $q", 12f, Palette.secondary))
