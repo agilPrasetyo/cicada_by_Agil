@@ -290,7 +290,57 @@ sealed class NotesWindow : Window
         DockPanel.SetDock(toast, Dock.Bottom);
         dock.Children.Add(toast);
         dock.Children.Add(scroll);
-        return Ui.Floating(dock, Palette.Surface);
+        var host = new Grid();
+        host.Children.Add(Ui.Floating(dock, Palette.Surface));
+        AddResizeHandles(host);
+        return host;
+    }
+
+    void AddResizeHandles(Grid host)
+    {
+        double m = Ui.ShadowRoom;
+        void Handle(HorizontalAlignment ha, VerticalAlignment va, double w, double h, Thickness margin, Cursor cursor, Action<double, double> onDrag)
+        {
+            var t = new System.Windows.Controls.Primitives.Thumb
+            {
+                HorizontalAlignment = ha,
+                VerticalAlignment = va,
+                Margin = margin,
+                Cursor = cursor,
+                Opacity = 0,
+            };
+            if (!double.IsNaN(w)) t.Width = w;
+            if (!double.IsNaN(h)) t.Height = h;
+            t.DragDelta += (_, e) => onDrag(e.HorizontalChange, e.VerticalChange);
+            host.Children.Add(t);
+        }
+
+        void ResizeLeft(double dx)
+        {
+            var nextW = Math.Max(MinWidth, Width - dx);
+            var actualDx = Width - nextW;
+            Width = nextW;
+            Left += actualDx;
+        }
+        void ResizeRight(double dx) => Width = Math.Max(MinWidth, Width + dx);
+        void ResizeTop(double dy)
+        {
+            var nextH = Math.Max(MinHeight, Height - dy);
+            var actualDy = Height - nextH;
+            Height = nextH;
+            Top += actualDy;
+        }
+        void ResizeBottom(double dy) => Height = Math.Max(MinHeight, Height + dy);
+
+        Handle(HorizontalAlignment.Left, VerticalAlignment.Stretch, 8, double.NaN, new Thickness(m - 2, m + 12, 0, m + 12), Cursors.SizeWE, (dx, _) => ResizeLeft(dx));
+        Handle(HorizontalAlignment.Right, VerticalAlignment.Stretch, 8, double.NaN, new Thickness(0, m + 12, m - 2, m + 12), Cursors.SizeWE, (dx, _) => ResizeRight(dx));
+        Handle(HorizontalAlignment.Stretch, VerticalAlignment.Top, double.NaN, 8, new Thickness(m + 12, m - 2, m + 12, 0), Cursors.SizeNS, (_, dy) => ResizeTop(dy));
+        Handle(HorizontalAlignment.Stretch, VerticalAlignment.Bottom, double.NaN, 8, new Thickness(m + 12, 0, m + 12, m - 2), Cursors.SizeNS, (_, dy) => ResizeBottom(dy));
+
+        Handle(HorizontalAlignment.Left, VerticalAlignment.Top, 14, 14, new Thickness(m - 2, m - 2, 0, 0), Cursors.SizeNWSE, (dx, dy) => { ResizeLeft(dx); ResizeTop(dy); });
+        Handle(HorizontalAlignment.Right, VerticalAlignment.Top, 14, 14, new Thickness(0, m - 2, m - 2, 0), Cursors.SizeNESW, (dx, dy) => { ResizeRight(dx); ResizeTop(dy); });
+        Handle(HorizontalAlignment.Left, VerticalAlignment.Bottom, 14, 14, new Thickness(m - 2, 0, 0, m - 2), Cursors.SizeNESW, (dx, dy) => { ResizeLeft(dx); ResizeBottom(dy); });
+        Handle(HorizontalAlignment.Right, VerticalAlignment.Bottom, 14, 14, new Thickness(0, 0, m - 2, m - 2), Cursors.SizeNWSE, (dx, dy) => { ResizeRight(dx); ResizeBottom(dy); });
     }
 
     FrameworkElement Header()
