@@ -213,6 +213,7 @@ class CicadaApp : Application() {
         overlayClosed = false
         overlayThisMeeting = false
         overlay.collapsed = false
+        interview.reset()
         listen.start(source, kind)
         startRecording()
         watchEnd()

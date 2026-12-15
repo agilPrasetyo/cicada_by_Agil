@@ -570,6 +570,7 @@ sealed class Controller
         Ending = null;
         problemNotified = false;
         endWatch = new MeetingEndWatch(EndConfig(), DateTimeOffset.Now);
+        Interview.Reset();
         Listen.Start(source, room: source is GatedSource);
         if (Settings.HearsBoth && source is SystemAudioTap) StartRoomSide();
         ShowNotes();
