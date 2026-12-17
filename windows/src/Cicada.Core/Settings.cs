@@ -52,6 +52,9 @@ public sealed class AppSettings
     [JsonPropertyName("cableSpeakerNotified")] public bool CableSpeakerNotified { get; set; }
     [JsonPropertyName("interviewHelper")] public bool InterviewHelper { get; set; } = true;
     [JsonPropertyName("interviewRole")] public string InterviewRole { get; set; } = "Software Engineer";
+    [JsonPropertyName("interviewAiProvider")] public string InterviewAiProvider { get; set; } = "same";
+    [JsonPropertyName("interviewAiBase")] public string InterviewAiBase { get; set; } = "";
+    [JsonPropertyName("interviewAiModel")] public string InterviewAiModel { get; set; } = "";
     [JsonPropertyName("notesPosition")] public string NotesPosition { get; set; } = "right";
     [JsonPropertyName("notesLeft")] public double? NotesLeft { get; set; }
     [JsonPropertyName("notesTop")] public double? NotesTop { get; set; }

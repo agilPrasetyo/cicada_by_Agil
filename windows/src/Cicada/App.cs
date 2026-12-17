@@ -44,6 +44,7 @@ sealed class Controller
     readonly Application application;
     public readonly AppSettings Settings = AppSettings.Load();
     public readonly AIKey Key;
+    public readonly AIKey InterviewKey;
     public readonly LingClient Ling;
     public readonly SessionStore Store = new();
     public readonly NotesEngine Notes;
@@ -102,11 +103,12 @@ sealed class Controller
         var ui = Settings.UiLanguage == "system" ? null : Settings.UiLanguage;
         Strings.Load(Bundled.Strings, ui);
         Key = new AIKey(new DpapiProtector(), service: () => Settings.AiProvider);
+        InterviewKey = new AIKey(new DpapiProtector(), service: () => "interview");
         Ling = new LingClient(Key, config: Settings.AIConfig) { ProxyHint = () => ProxyProbe.Hint(WinProxy.SystemOn) };
         Ling.Changed += Changed;
         SpeakerLabels.Voices = Settings.SpeakerVoices;
         Notes = new NotesEngine(Ling, Store);
-        Interview = new InterviewHelper(Ling, Store, Settings);
+        Interview = new InterviewHelper(Ling, Store, Settings, InterviewKey);
         Interview.Changed += Changed;
         Translator = new Translator(Ling) { GoogleOff = Settings.GoogleOff };
         Translator.Changed += Changed;

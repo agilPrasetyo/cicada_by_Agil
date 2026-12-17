@@ -1050,12 +1050,51 @@ sealed partial class SettingsWindow : Window
         actions.Margin = new Thickness(0, 10, 0, 0);
         cvPanel.Children.Add(actions);
 
+        var aiItems = new List<FrameworkElement>
+        {
+            Card(null, "Provider AI Interview Helper", "Pisahkan ke Groq/OpenRouter/Gemini agar tidak antre di Ling (2 QPS) dan mendukung streaming cepat",
+                Ui.Choice(InterviewProviders.All.Select(p => (p.Id, p.Name)), s.InterviewAiProvider, v => { s.InterviewAiProvider = v; Save(); Render(); }, 240)),
+        };
+
+        if (s.InterviewAiProvider != "same")
+        {
+            var preset = InterviewProviders.All.FirstOrDefault(p => p.Id == s.InterviewAiProvider);
+            if (s.InterviewAiProvider == "custom")
+            {
+                var baseBox = new TextBox { Text = s.InterviewAiBase, Width = 240 };
+                baseBox.LostFocus += (_, _) => { s.InterviewAiBase = baseBox.Text.Trim(); Save(); };
+                aiItems.Add(Card(null, "Base URL", "Contoh: https://api.groq.com/openai/v1/", Ui.Field(baseBox)));
+            }
+
+            var modelBox = new TextBox { Text = s.InterviewAiModel, Width = 240 };
+            modelBox.LostFocus += (_, _) => { s.InterviewAiModel = modelBox.Text.Trim(); Save(); };
+            var modelHint = string.IsNullOrEmpty(preset.DefaultModel) ? "Nama model chat" : $"Kosongkan untuk default: {preset.DefaultModel}";
+            aiItems.Add(Card(null, "Model", modelHint, Ui.Field(modelBox)));
+
+            var ivKeyBox = new PasswordBox { Width = 180 };
+            var hasKey = app.InterviewKey.Read() is not null;
+            var keyStatus = Ui.Text(hasKey ? "Tersimpan (terenkripsi)" : "Belum diisi", 12, hasKey ? Palette.AccentText : Palette.Secondary);
+            var saveKeyBtn = Ui.Button("Simpan Key", () =>
+            {
+                var k = ivKeyBox.Password.Trim();
+                if (k.Length == 0) return;
+                app.InterviewKey.Save(k);
+                ivKeyBox.Clear();
+                keyStatus.Text = "Key tersimpan";
+                keyStatus.Foreground = Palette.AccentText;
+            }, Ui.Kind.Primary, height: 30);
+            saveKeyBtn.MinWidth = 0;
+            var keyRow = Ui.Row(8, Ui.Field(ivKeyBox), saveKeyBtn, keyStatus);
+            aiItems.Add(Card(null, "API Key Khusus Interview", "Disimpan terenkripsi (DPAPI) hanya di PC ini", keyRow));
+        }
+
         return
         [
             Group(
                 Card(null, "Aktifkan Interview Helper", "Otomatis sarankan jawaban bahasa Inggris (STAR / teknis) + arti Bahasa Indonesia setiap lawan bicara selesai satu kalimat", Ui.Switch(s.InterviewHelper, v => { s.InterviewHelper = v; Save(); }, "Aktifkan Interview Helper")),
                 Card(null, "Posisi yang Dilamar", "Contoh: Software Engineer, Backend Developer", Ui.Field(roleBox)),
                 cvPanel),
+            Group(aiItems.ToArray()),
         ];
     }
 

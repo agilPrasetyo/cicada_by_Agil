@@ -19,7 +19,8 @@ sealed class NotesWindow : Window
     bool renderQueued, placedSubtitles, placing;
     bool autoScrollEnabled = true;
     DateTime autoScrollResumeAt = DateTime.MinValue;
-    string? headerKey, tabsKey, barsKey, lastAnswerKey;
+    string? headerKey, tabsKey, barsKey;
+    int lastGenerationId;
     readonly DispatcherTimer saveBoundsTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     readonly DispatcherTimer autoScrollTimer = new() { Interval = TimeSpan.FromMilliseconds(35) };
     readonly TextBlock clockText = Ui.Text("", 13, Palette.Secondary, wrap: false), dueText = Ui.Text("", 12, Palette.Tertiary, wrap: false);
@@ -255,16 +256,16 @@ sealed class NotesWindow : Window
             "interview" => InterviewTabBody(),
             _ => NotesBody(),
         };
-        var answerKey = app.Interview.AnswerEn;
-        var newAnswer = !string.IsNullOrEmpty(answerKey) && answerKey != lastAnswerKey;
-        if (newAnswer)
+        var genId = app.Interview.GenerationId;
+        var newGeneration = genId != lastGenerationId && !string.IsNullOrEmpty(app.Interview.Question);
+        if (newGeneration)
         {
-            lastAnswerKey = answerKey;
+            lastGenerationId = genId;
             autoScrollResumeAt = DateTime.UtcNow.AddSeconds(2.5);
             if (autoScrollEnabled) autoScrollTimer.Start();
         }
         if (tab == "transcript" && atBottom) scroll.ScrollToEnd();
-        else if (newAnswer && tab is "interview" or "notes") scroll.ScrollToTop();
+        else if (newGeneration && tab is "interview" or "notes") scroll.ScrollToTop();
         else scroll.ScrollToVerticalOffset(offset);
     }
 
