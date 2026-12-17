@@ -39,7 +39,7 @@ public static class InterviewProviders
     public static readonly (string Id, string Name, string? Base, string DefaultModel)[] All =
     [
         ("same", "Sama dengan AI Utama (Cicada)", null, ""),
-        ("groq", "Groq (Sangat Cepat · ~0.5-1.5s)", "https://api.groq.com/openai/v1/", "llama-3.3-70b-versatile"),
+        ("groq", "Groq (Sangat Cepat · ~0.5-1.5s)", "https://api.groq.com/openai/v1/", "qwen/qwen3.8-27b"),
         ("openrouter", "OpenRouter (Cepat)", "https://openrouter.ai/api/v1/", "google/gemini-2.0-flash-001"),
         ("gemini", "Google Gemini (OpenAI API)", "https://generativelanguage.googleapis.com/v1beta/openai/", "gemini-2.0-flash"),
         ("custom", "Custom (OpenAI-compatible)", null, ""),
@@ -47,7 +47,7 @@ public static class InterviewProviders
 
     public static (string? Base, string Model) Resolve(AppSettings s) => s.InterviewAiProvider switch
     {
-        "groq" => ("https://api.groq.com/openai/v1/", string.IsNullOrWhiteSpace(s.InterviewAiModel) ? "llama-3.3-70b-versatile" : s.InterviewAiModel.Trim()),
+        "groq" => ("https://api.groq.com/openai/v1/", string.IsNullOrWhiteSpace(s.InterviewAiModel) ? "qwen/qwen3.8-27b" : s.InterviewAiModel.Trim()),
         "openrouter" => ("https://openrouter.ai/api/v1/", string.IsNullOrWhiteSpace(s.InterviewAiModel) ? "google/gemini-2.0-flash-001" : s.InterviewAiModel.Trim()),
         "gemini" => ("https://generativelanguage.googleapis.com/v1beta/openai/", string.IsNullOrWhiteSpace(s.InterviewAiModel) ? "gemini-2.0-flash" : s.InterviewAiModel.Trim()),
         "custom" => (AIProvider.CustomBase(s.InterviewAiBase), s.InterviewAiModel.Trim()),
